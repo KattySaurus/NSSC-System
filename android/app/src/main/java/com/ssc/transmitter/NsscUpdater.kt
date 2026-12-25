@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class NsscUpdater(private val activity: SettingsActivity) {
     private val main = Handler(Looper.getMainLooper())
     private val apiUrl =
-        "https://api.github.com/repos/KattySaurus/NSSC-Player/releases/latest"
+        "https://api.github.com/repos/KattySaurus/NSSC-System/releases/latest"
 
     data class Release(
         val versionCode: Long,
@@ -40,7 +40,7 @@ class NsscUpdater(private val activity: SettingsActivity) {
                     readTimeout = 12000
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                    setRequestProperty("User-Agent", "NSSC-Player-Updater")
+                    setRequestProperty("User-Agent", "NSSC-System-Updater")
                 }
                 val code = connection.responseCode
                 if (code != 200) {
@@ -127,7 +127,7 @@ class NsscUpdater(private val activity: SettingsActivity) {
                     instanceFollowRedirects = true
                     connectTimeout = 15000
                     readTimeout = 30000
-                    setRequestProperty("User-Agent", "NSSC-Player-Updater")
+                    setRequestProperty("User-Agent", "NSSC-System-Updater")
                 }
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("APK download failed: HTTP ${connection.responseCode}.")
