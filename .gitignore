@@ -1,0 +1,13 @@
+# Third-party reference clones - not redistributed
+upstream/
+# Python zig toolchain cache
+.zigpkg/
+# Gradle build intermediates
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+# Keep only final artifacts under build/
+build/*
+!build/*.apk
+!build/*.so
