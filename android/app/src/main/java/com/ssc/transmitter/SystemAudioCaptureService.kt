@@ -119,7 +119,8 @@ class SystemAudioCaptureService : Service() {
             return
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val resultData = intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        val resultData = @Suppress("DEPRECATION")
+        val resultData = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
         if (resultData == null || resultCode == 0) {
             stopSelf()
             return
@@ -132,6 +133,16 @@ class SystemAudioCaptureService : Service() {
                 override fun onStop() { stopSelf() }
             }, android.os.Handler(mainLooper))
 
+            val app = application as SscApp
+            val prefs = getSharedPreferences("ssc_transmitter", MODE_PRIVATE)
+            val mode = when (prefs.getInt("sscModeConfig", A2dpSource.MODE_HIFI48.configByte)) {
+                A2dpSource.MODE_44.configByte -> A2dpSource.MODE_44
+                A2dpSource.MODE_48.configByte -> A2dpSource.MODE_48
+                A2dpSource.MODE_UHQ96.configByte -> A2dpSource.MODE_UHQ96
+                else -> A2dpSource.MODE_HIFI48
+            }
+            val savedBitrate = prefs.getInt("sscBitrate_${mode.configByte}", mode.defaultBitrate)
+            val bitrate = mode.bitrates.firstOrNull { it == savedBitrate } ?: mode.defaultBitrate
             val config = AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                 .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -139,11 +150,11 @@ class SystemAudioCaptureService : Service() {
                 .build()
             val format = AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(48000)
+                .setSampleRate(mode.sampleRate)
                 .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
                 .build()
             val minBuffer = AudioRecord.getMinBufferSize(
-                48000, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+                mode.sampleRate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             val audioRecord = AudioRecord.Builder()
                 .setAudioFormat(format)
                 .setBufferSizeInBytes(maxOf(minBuffer * 2, 32768))
@@ -157,17 +168,7 @@ class SystemAudioCaptureService : Service() {
             val pcmSource = SystemAudioPcmSource()
             source = pcmSource
             activeSource = pcmSource
-            val app = application as SscApp
-            val prefs = getSharedPreferences("ssc_transmitter", MODE_PRIVATE)
-            val mode = when (prefs.getInt("sscModeConfig", A2dpSource.MODE_HIFI48.configByte)) {
-                A2dpSource.MODE_44.configByte -> A2dpSource.MODE_44
-                A2dpSource.MODE_48.configByte -> A2dpSource.MODE_48
-                A2dpSource.MODE_UHQ96.configByte -> A2dpSource.MODE_UHQ96
-                else -> A2dpSource.MODE_HIFI48
-            }
-            val savedBitrate = prefs.getInt("sscBitrate_${mode.configByte}", mode.defaultBitrate)
-            val bitrate = mode.bitrates.firstOrNull { it == savedBitrate } ?: mode.defaultBitrate
-            app.btstack.configureAudio(mode, bitrate) { activeSource }
+            if (app.btstackActive) app.btstack.configureAudio(mode, bitrate) { activeSource }
             audioRecord.startRecording()
             running.set(true)
             captureThread = Thread({
