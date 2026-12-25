@@ -34,7 +34,6 @@ class SystemAudioActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val modes = listOf(A2dpSource.MODE_44, A2dpSource.MODE_48,
         A2dpSource.MODE_HIFI48, A2dpSource.MODE_UHQ96)
-    private var modeSpinnerReady = false
     private var selectedModeIndex = 0
     private val refreshTask = object : Runnable {
         override fun run() { refreshStatus(); handler.postDelayed(this, 1000) }
@@ -113,7 +112,7 @@ class SystemAudioActivity : AppCompatActivity() {
         modeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (!modeSpinnerReady) { modeSpinnerReady = true; selectedModeIndex = position; return }
+                if (position == selectedModeIndex) return
                 if (SystemAudioCaptureService.isCapturing()) {
                     modeSpinner.setSelection(selectedModeIndex)
                     Toast.makeText(this@SystemAudioActivity, "Stop system capture before changing SSC mode", Toast.LENGTH_SHORT).show()
