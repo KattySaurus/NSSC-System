@@ -138,7 +138,7 @@ class SystemAudioActivity : AppCompatActivity() {
             toggleCapture()
         }
         root.addView(TextView(this).apply {
-            text = "Android will ask for screen-recording permission. NSSC captures eligible app playback as PCM and sends it through SSC. Protected or capture-blocked apps may remain silent."
+            text = "Android will ask for audio permission and screen-recording permission. NSSC copies eligible app playback as PCM and sends it through SSC. This does not reroute Android's normal output, so the phone may continue playing the same audio. Protected or capture-blocked apps may remain silent."
             textSize = 12f
             setTextColor(getColor(R.color.text_secondary))
             setPadding(0, dp(8), 0, dp(12))
