@@ -83,7 +83,6 @@ class SystemAudioActivity : AppCompatActivity() {
         window.decorView.systemUiVisibility = 0
         buildInterface()
         app.maybeAutoConnect()
-        handler.post(refreshTask)
     }
 
     private fun buildInterface() {
@@ -526,7 +525,7 @@ class SystemAudioActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::adapterStatus.isInitialized && !handler.hasCallbacks(refreshTask)) handler.post(refreshTask)
+        if (::adapterStatus.isInitialized) handler.post(refreshTask)
     }
 
     override fun onPause() {
