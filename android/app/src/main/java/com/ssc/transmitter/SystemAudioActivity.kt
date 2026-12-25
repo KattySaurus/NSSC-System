@@ -155,7 +155,7 @@ class SystemAudioActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
         })
         bluetooth.addView(TextView(this).apply {
-            text = "Put your headphones into Bluetooth pairing mode, then scan. Select them below to pair and connect. Previously paired devices can be reconnected with one tap."
+            text = "Put your headphones into Bluetooth pairing mode, then scan and select them. NSSC handles the Bluetooth pairing handshake and saves the link key, so the last-used headphones can be reconnected with one tap."
             textSize = 13f
             setTextColor(getColor(R.color.text_secondary))
             setPadding(0, dp(6), 0, dp(12))
