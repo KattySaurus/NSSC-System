@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ssc.transmitter"
+        applicationId = "com.ssc.system"
         minSdk = 26
         targetSdk = 36
         // CI run numbers are monotonic across dev builds and tagged releases.
@@ -31,11 +31,11 @@ android {
         val tagVersion = System.getenv("GITHUB_REF_NAME")
             ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" && Regex("""v\d+\.\d+\.\d+""").matches(it) }
             ?.removePrefix("v")
-        versionCode = if (ciRun != null) 100000 + ciRun else 1500
+        versionCode = if (ciRun != null) 100000 + ciRun else 100
         versionName = when {
             tagVersion != null -> tagVersion
-            ciRun != null -> "1.5.0-dev.$ciRun"
-            else -> "1.5.0"
+            ciRun != null -> "0.1.0-dev.$ciRun"
+            else -> "0.1.0"
         }
         ndk {
             abiFilters += listOf("arm64-v8a")
