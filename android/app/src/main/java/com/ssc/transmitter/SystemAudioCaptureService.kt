@@ -217,6 +217,19 @@ class SystemAudioCaptureService : Service() {
                                 val converted = if (resampler == null) input
                                     else resampler.process(input, 2, 48000, mode.sampleRate)
                                 if (converted.isNotEmpty()) pcmSource.offer(converted, converted.size)
+                            } else if (read < 0 && captureEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                                app.logBus.log("Float playback capture read failed ($read); retrying with PCM16")
+                                try { audioRecord.stop() } catch (_: Exception) {}
+                                audioRecord.release()
+                                captureEncoding = AudioFormat.ENCODING_PCM_16BIT
+                                audioRecord = createRecorder(captureEncoding)
+                                if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+                                    audioRecord.release()
+                                    app.logBus.log("PCM16 playback capture fallback could not initialise")
+                                    break
+                                }
+                                recorder = audioRecord
+                                audioRecord.startRecording()
                             } else if (read < 0) {
                                 app.logBus.log("System audio capture read failed: $read")
                                 break
