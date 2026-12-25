@@ -477,10 +477,10 @@ class SystemAudioActivity : AppCompatActivity() {
 
     private fun card(parent: LinearLayout): LinearLayout {
         val card = MaterialCardView(this).apply {
-            radius = dp(18).toFloat()
+            setRadius(dp(18).toFloat())
             cardElevation = 0f
             strokeWidth = dp(1)
-            strokeColor = getColor(R.color.outline)
+            setStrokeColor(getColor(R.color.outline))
             setCardBackgroundColor(getColor(R.color.surface))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) }
         }
@@ -509,7 +509,7 @@ class SystemAudioActivity : AppCompatActivity() {
             } else {
                 backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.surface_raised))
                 strokeWidth = dp(1)
-                strokeColor = android.content.res.ColorStateList.valueOf(getColor(R.color.outline))
+                setStrokeColor(android.content.res.ColorStateList.valueOf(getColor(R.color.outline)))
                 setTextColor(getColor(R.color.text_primary))
             }
         }
