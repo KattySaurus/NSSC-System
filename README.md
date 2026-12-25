@@ -18,7 +18,7 @@ This is **PCM capture, not bit-perfect system loopback**. Android may mix, resam
 
 Android only exposes eligible playback. Applications can opt out of capture, and protected content or some system sounds may not be captured. This is not a replacement for Android's native Bluetooth output for every possible sound.
 
-System playback capture requires Android 10 (API 29) or newer. The app also requires the external USB Bluetooth HCI adapter supported by NSSC Player. Root and Shizuku are not required.
+System playback capture requires Android 10 (API 29) or newer, the Android audio-record permission, and user approval through the system capture prompt. The audio-record permission is an Android API prerequisite; NSSC captures eligible app playback, not microphone input. The app also requires the external USB Bluetooth HCI adapter supported by NSSC Player. Root and Shizuku are not required.
 
 ## Getting started
 
