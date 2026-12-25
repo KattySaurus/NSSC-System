@@ -358,7 +358,7 @@ class PlayerActivity : AppCompatActivity() {
             .putString("sscModeName", mode.name)
             .putInt("sscModeConfig", mode.configByte)
             .apply()
-        if (app.btstackActive) app.btstack.configureAudio(mode, bitrate) { a2dp.pcmSource }
+        if (app.btstackActive) app.btstack.configureAudio(mode, bitrate) { SystemAudioCaptureService.activeSource ?: a2dp.pcmSource }
         app.logBus.log("SSC mode selected: ${mode.name} @ ${bitrate} bps")
         refreshUi()
     }
@@ -404,7 +404,7 @@ class PlayerActivity : AppCompatActivity() {
                 app.bluetoothScanActive = false
             }
             app.logBus.log("Player UI connect requested: $address")
-            app.btstack.configureAudio(a2dp.mode, a2dp.bitrate) { a2dp.pcmSource }
+            app.btstack.configureAudio(a2dp.mode, a2dp.bitrate) { SystemAudioCaptureService.activeSource ?: a2dp.pcmSource }
             val queued = app.btstack.connect(address)
             if (queued) {
                 prefs.edit().putString("lastAddr", address).apply()
@@ -583,7 +583,7 @@ class PlayerActivity : AppCompatActivity() {
             player.open(track.uri, mode.sampleRate, positionMs, format)
             player.looping = false
             a2dp.pcmSource = player
-            if (app.btstackActive) app.btstack.configureAudio(mode, a2dp.bitrate) { a2dp.pcmSource }
+            if (app.btstackActive) app.btstack.configureAudio(mode, a2dp.bitrate) { SystemAudioCaptureService.activeSource ?: a2dp.pcmSource }
             currentTrack = track
             paused = false
             pausedPositionMs = positionMs
