@@ -31,6 +31,8 @@ class SystemAudioActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val modes = listOf(A2dpSource.MODE_44, A2dpSource.MODE_48,
         A2dpSource.MODE_HIFI48, A2dpSource.MODE_UHQ96)
+    private var modeSpinnerReady = false
+    private var selectedModeIndex = 0
     private val refreshTask = object : Runnable {
         override fun run() { refreshStatus(); handler.postDelayed(this, 1000) }
     }
@@ -97,9 +99,18 @@ class SystemAudioActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("ssc_transmitter", MODE_PRIVATE)
         val savedMode = prefs.getInt("sscModeConfig", A2dpSource.MODE_HIFI48.configByte)
         modeSpinner.setSelection(modes.indexOfFirst { it.configByte == savedMode }.coerceAtLeast(0))
+        selectedModeIndex = modes.indexOfFirst { it.configByte == savedMode }.coerceAtLeast(0)
+        modeSpinner.setSelection(selectedModeIndex)
         modeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!modeSpinnerReady) { modeSpinnerReady = true; selectedModeIndex = position; return }
+                if (SystemAudioCaptureService.isCapturing()) {
+                    modeSpinner.setSelection(selectedModeIndex)
+                    Toast.makeText(this@SystemAudioActivity, "Stop system capture before changing SSC mode", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                selectedModeIndex = position
                 val mode = modes[position]
                 prefs.edit().putInt("sscModeConfig", mode.configByte)
                     .putString("sscModeName", mode.name).apply()
@@ -191,6 +202,7 @@ class SystemAudioActivity : AppCompatActivity() {
             append("\nBTstack: ").append(if (app.btstackActive) app.btstackStatus else "Waiting for adapter")
             append("\nHeadphones: ").append(app.bluetoothFlowStatus)
         }
+        modeSpinner.isEnabled = !SystemAudioCaptureService.isCapturing()
         if (SystemAudioCaptureService.isCapturing()) {
             captureText.text = "Capturing Android playback · PCM input active"
             captureButton.text = "Stop system audio"
