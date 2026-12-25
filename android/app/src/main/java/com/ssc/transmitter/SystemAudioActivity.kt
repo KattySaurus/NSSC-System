@@ -35,6 +35,7 @@ class SystemAudioActivity : AppCompatActivity() {
     private val modes = listOf(A2dpSource.MODE_44, A2dpSource.MODE_48,
         A2dpSource.MODE_HIFI48, A2dpSource.MODE_UHQ96)
     private var selectedModeIndex = 0
+    private var lastDeviceSignature = ""
     private val refreshTask = object : Runnable {
         override fun run() { refreshStatus(); handler.postDelayed(this, 1000) }
     }
@@ -106,7 +107,6 @@ class SystemAudioActivity : AppCompatActivity() {
             modes.map { it.name })
         val prefs = getSharedPreferences("ssc_transmitter", MODE_PRIVATE)
         val savedMode = prefs.getInt("sscModeConfig", A2dpSource.MODE_HIFI48.configByte)
-        modeSpinner.setSelection(modes.indexOfFirst { it.configByte == savedMode }.coerceAtLeast(0))
         selectedModeIndex = modes.indexOfFirst { it.configByte == savedMode }.coerceAtLeast(0)
         modeSpinner.setSelection(selectedModeIndex)
         modeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -227,14 +227,19 @@ class SystemAudioActivity : AppCompatActivity() {
             captureButton.text = "Start system audio"
         }
         scanButton.text = if (app.bluetoothScanActive) "Stop scanning" else "Scan for headphones"
-        devices.removeAllViews()
-        app.btstackFound.toList().forEach { device ->
-            val button = Button(this).apply {
-                text = "${device.name.ifBlank { "Unknown device" }}  ·  ${device.address}"
-                isAllCaps = false
-                setOnClickListener { connect(device.address) }
+        val discovered = app.btstackFound.toList()
+        val signature = discovered.joinToString("|") { "${it.address}:${it.name}" }
+        if (signature != lastDeviceSignature) {
+            lastDeviceSignature = signature
+            devices.removeAllViews()
+            discovered.forEach { device ->
+                val button = Button(this).apply {
+                    text = "${device.name.ifBlank { "Unknown device" }}  ·  ${device.address}"
+                    isAllCaps = false
+                    setOnClickListener { connect(device.address) }
+                }
+                devices.addView(button, matchWrap())
             }
-            devices.addView(button, matchWrap())
         }
     }
 
