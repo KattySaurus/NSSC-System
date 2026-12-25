@@ -178,7 +178,7 @@ jobs:
           fi
           gh release create "$TAG" "$APK" \
             --target "$GITHUB_SHA" \
-            --title "NSSC Player — Latest development build" \
+            --title "NSSC System — Latest development build" \
             --prerelease \
             --notes "$NOTES"
 
@@ -192,9 +192,9 @@ jobs:
           VERSION="${TAG#v}"
           VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
           APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
-          NOTES=$(printf 'NSSC_VERSION_CODE=%s\nNSSC_SHA256=%s\n\nNSSC Player %s — public beta release.\n\nSSC modes: UHQ 96 kHz / 24-bit and HiFi 48 kHz / 24-bit. Standard SSC is disabled in this release.\n\nAutomated CI build and unit tests passed for this source revision. Hardware compatibility remains limited and should be verified on the target device.' "$VERSION_CODE" "$APK_SHA256" "$GITHUB_SHA" "$VERSION")
-          gh release create "$TAG" "$APK#NSSC-Player-$VERSION.apk" \
+          NOTES=$(printf 'NSSC_VERSION_CODE=%s\nNSSC_SHA256=%s\n\nNSSC System %s — public beta release.\n\nSSC modes: UHQ 96 kHz / 24-bit and HiFi 48 kHz / 24-bit. Standard SSC is disabled in this release.\n\nAutomated CI build and unit tests passed for this source revision. Hardware compatibility remains limited and should be verified on the target device.' "$VERSION_CODE" "$APK_SHA256" "$GITHUB_SHA" "$VERSION")
+          gh release create "$TAG" "$APK#NSSC-System-$VERSION.apk" \
             --target "$GITHUB_SHA" \
-            --title "NSSC Player v$VERSION" \
+            --title "NSSC System v$VERSION" \
             --latest \
             --notes "$NOTES"
