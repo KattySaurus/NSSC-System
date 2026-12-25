@@ -415,18 +415,19 @@ class SystemAudioActivity : AppCompatActivity() {
 
     private fun refreshDeviceLists() {
         if (!::pairedList.isInitialized) return
-        val paired = app.pairedAddresses()
+        val savedAddresses = (app.pairedAddresses() + listOfNotNull(prefs.getString("lastAddr", null)))
+            .distinct()
         val discovered = app.btstackFound.toList()
-        val signature = paired.joinToString(",") + "|" +
+        val signature = savedAddresses.joinToString(",") + "|" +
             discovered.joinToString("|") { "${it.address}:${it.name}:${it.rssi}" }
         if (signature == lastDeviceSignature) return
         lastDeviceSignature = signature
         pairedList.removeAllViews()
-        if (paired.isNotEmpty()) {
-            pairedList.addView(label("PAIRED DEVICES"))
-            paired.forEach { address ->
-                val name = prefs.getString("deviceName_${address}", null) ?: "Previously paired device"
-                pairedList.addView(deviceButton(name, address) { connect(address, name) }, matchWrap())
+        if (savedAddresses.isNotEmpty()) {
+            pairedList.addView(label("SAVED DEVICES"))
+            savedAddresses.forEach { address ->
+                val name = prefs.getString("deviceName_${address}", null) ?: "Previously used headphones"
+                pairedList.addView(deviceButton("↻  $name", address) { connect(address, name) }, matchWrap())
             }
         }
         nearbyList.removeAllViews()
