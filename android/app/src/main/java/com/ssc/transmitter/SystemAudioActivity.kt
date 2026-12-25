@@ -1,6 +1,8 @@
 package com.ssc.transmitter
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -17,6 +19,7 @@ import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatActivity
 
 /** System-audio-first NSSC interface. The local-file player remains available separately. */
@@ -36,6 +39,12 @@ class SystemAudioActivity : AppCompatActivity() {
     private val refreshTask = object : Runnable {
         override fun run() { refreshStatus(); handler.postDelayed(this, 1000) }
     }
+
+    private val recordAudioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) requestProjection() else
+                Toast.makeText(this, "Android requires the audio permission for playback capture. No microphone recording is used.", Toast.LENGTH_LONG).show()
+        }
 
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -191,6 +200,14 @@ class SystemAudioActivity : AppCompatActivity() {
             Toast.makeText(this, "System playback capture requires Android 10 or newer", Toast.LENGTH_LONG).show()
             return
         }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            requestProjection()
+        }
+    }
+
+    private fun requestProjection() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         projectionLauncher.launch(manager.createScreenCaptureIntent())
     }
