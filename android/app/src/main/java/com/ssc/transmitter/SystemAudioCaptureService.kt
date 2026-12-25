@@ -119,7 +119,7 @@ class SystemAudioCaptureService : Service() {
             return
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val resultData = @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION")
         val resultData = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
         if (resultData == null || resultCode == 0) {
             stopSelf()
@@ -192,7 +192,7 @@ class SystemAudioCaptureService : Service() {
                 isDaemon = true
                 start()
             }
-            app.logBus.log("System playback capture started: 48 kHz stereo PCM → SSC")
+            app.logBus.log("System playback capture started: ${mode.sampleRate} Hz stereo PCM → SSC")
             app.logBus.status("Capturing Android playback")
         } catch (t: Throwable) {
             (application as SscApp).logBus.log("System playback capture failed: ${t.javaClass.simpleName}: ${t.message}")
