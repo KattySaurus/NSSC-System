@@ -14,7 +14,7 @@ NSSC System captures eligible playback from other Android apps using Android's A
 
 ## Important limitations
 
-This is **PCM capture, not bit-perfect system loopback**. Android may mix, resample, or otherwise process audio before capture. The capture API delivers PCM16 in this initial implementation; SSC itself remains a lossy codec. Playback capture duplicates eligible audio; it does not replace Android's normal output route, so the phone's existing speaker or Bluetooth output may continue playing at the same time.
+This is **PCM capture, not bit-perfect system loopback**. Android may mix, resample, or otherwise process audio before capture. The capture path requests 32-bit float PCM to avoid an unnecessary 16-bit reduction, and falls back to PCM16 if the device cannot provide float playback capture. SSC itself remains a lossy codec. Playback capture duplicates eligible audio; it does not replace Android's normal output route, so the phone's existing speaker or Bluetooth output may continue playing at the same time.
 
 Android only exposes eligible playback. Applications can opt out of capture, and protected content or some system sounds may not be captured. This is not a replacement for Android's native Bluetooth output for every possible sound.
 
