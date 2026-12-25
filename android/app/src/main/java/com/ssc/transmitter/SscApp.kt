@@ -160,6 +160,8 @@ class SscApp : Application() {
                         bluetoothFlowStatus = "Bluetooth link connected · setting up A2DP"
                     message.contains("ssc setconfiguration submitted") ->
                         bluetoothFlowStatus = "Bluetooth connected · negotiating SSC codec"
+                    message.contains("pairing failed") ->
+                        bluetoothFlowStatus = "Pairing failed · put the headphones back in pairing mode and retry"
                     message.contains("pairing complete") || message == "paired" ->
                         bluetoothFlowStatus = "Paired · establishing the audio connection"
                     message.contains("connection failed") ||
