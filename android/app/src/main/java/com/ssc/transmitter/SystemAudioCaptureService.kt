@@ -25,12 +25,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * consumed by NSSC's existing SSC encoder. No intermediate AAC/Opus encoding.
  */
 class SystemAudioPcmSource : A2dpSource.PcmSource {
-    private val chunks = ArrayBlockingQueue<ShortArray>(32)
-    private var current = ShortArray(0)
+    private val chunks = ArrayBlockingQueue<FloatArray>(32)
+    private var current = FloatArray(0)
     private var currentOffset = 0
-    private val floatScratch = ShortArray(1728)
+    private val floatFrame = FloatArray(1728)
 
-    fun offer(samples: ShortArray, count: Int) {
+    fun offer(samples: FloatArray, count: Int) {
         if (count <= 0) return
         val copy = samples.copyOf(count)
         if (!chunks.offer(copy)) {
@@ -39,7 +39,7 @@ class SystemAudioPcmSource : A2dpSource.PcmSource {
         }
     }
 
-    override fun readFrame(dst: ShortArray): Boolean {
+    private fun readSamples(dst: FloatArray): Boolean {
         var offset = 0
         while (offset < dst.size) {
             if (currentOffset >= current.size) {
@@ -54,15 +54,20 @@ class SystemAudioPcmSource : A2dpSource.PcmSource {
         return true
     }
 
-    override fun readFrameFloat(dst: FloatArray): Boolean {
-        if (dst.size != floatScratch.size || !readFrame(floatScratch)) return false
-        for (i in dst.indices) dst[i] = floatScratch[i].toFloat() / 32768f
+    override fun readFrameFloat(dst: FloatArray): Boolean = readSamples(dst)
+
+    override fun readFrame(dst: ShortArray): Boolean {
+        if (dst.size != floatFrame.size || !readSamples(floatFrame)) return false
+        for (i in dst.indices) {
+            dst[i] = (floatFrame[i].coerceIn(-1f, 1f) * 32768f)
+                .toInt().coerceIn(-32768, 32767).toShort()
+        }
         return true
     }
 
     fun clear() {
         chunks.clear()
-        current = ShortArray(0)
+        current = FloatArray(0)
         currentOffset = 0
     }
 }
@@ -155,21 +160,33 @@ class SystemAudioCaptureService : Service() {
                 .build()
             // Android's playback mix is captured at a stable 48 kHz. SoXR then
             // converts it to the selected SSC mode rate before it reaches the encoder.
-            val format = AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(48000)
-                .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
-                .build()
-            val minBuffer = AudioRecord.getMinBufferSize(
-                48000, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
-            val audioRecord = AudioRecord.Builder()
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(maxOf(minBuffer * 2, 32768))
-                .setAudioPlaybackCaptureConfig(config)
-                .build()
+            // Request float PCM to avoid throwing away precision at the capture
+            // boundary. Fall back to guaranteed PCM16 if this device rejects float.
+            var captureEncoding = AudioFormat.ENCODING_PCM_FLOAT
+            fun createRecorder(encoding: Int): AudioRecord {
+                val format = AudioFormat.Builder()
+                    .setEncoding(encoding)
+                    .setSampleRate(48000)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                    .build()
+                val minBuffer = AudioRecord.getMinBufferSize(
+                    48000, AudioFormat.CHANNEL_IN_STEREO, encoding)
+                return AudioRecord.Builder()
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(maxOf(minBuffer * 2, 32768))
+                    .setAudioPlaybackCaptureConfig(config)
+                    .build()
+            }
+            var audioRecord = createRecorder(captureEncoding)
+            if (audioRecord.state != AudioRecord.STATE_INITIALIZED &&
+                captureEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                audioRecord.release()
+                captureEncoding = AudioFormat.ENCODING_PCM_16BIT
+                audioRecord = createRecorder(captureEncoding)
+            }
             if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
                 audioRecord.release()
-                throw IllegalStateException("Android could not initialise playback capture")
+                throw IllegalStateException("Android could not initialise PCM playback capture")
             }
             recorder = audioRecord
             val pcmSource = SystemAudioPcmSource()
@@ -181,26 +198,25 @@ class SystemAudioCaptureService : Service() {
             captureThread = Thread({
                 try {
                     Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-                    val buffer = ShortArray(4096)
+                    val floatBuffer = FloatArray(4096)
+                    val shortBuffer = ShortArray(4096)
                     val resampler = if (mode.sampleRate == 48000) null else PcmResampler()
                     try {
                         while (running.get()) {
-                            val read = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                            val read = if (captureEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                                audioRecord.read(floatBuffer, 0, floatBuffer.size, AudioRecord.READ_BLOCKING)
+                            } else {
+                                audioRecord.read(shortBuffer, 0, shortBuffer.size, AudioRecord.READ_BLOCKING)
+                            }
                             if (read > 0) {
-                                if (resampler == null) {
-                                    pcmSource.offer(buffer, read)
+                                val input = if (captureEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                                    floatBuffer.copyOf(read)
                                 } else {
-                                    val input = FloatArray(read)
-                                    for (i in 0 until read) input[i] = buffer[i].toFloat() / 32768f
-                                    val converted = resampler.process(input, 2, 48000, mode.sampleRate)
-                                    if (converted.isNotEmpty()) {
-                                        val output = ShortArray(converted.size)
-                                        for (i in converted.indices) {
-                                            output[i] = (converted[i] * 32768f).toInt().coerceIn(-32768, 32767).toShort()
-                                        }
-                                        pcmSource.offer(output, output.size)
-                                    }
+                                    FloatArray(read) { shortBuffer[it].toFloat() / 32768f }
                                 }
+                                val converted = if (resampler == null) input
+                                    else resampler.process(input, 2, 48000, mode.sampleRate)
+                                if (converted.isNotEmpty()) pcmSource.offer(converted, converted.size)
                             } else if (read < 0) {
                                 app.logBus.log("System audio capture read failed: $read")
                                 break
@@ -218,7 +234,7 @@ class SystemAudioCaptureService : Service() {
                 isDaemon = true
                 start()
             }
-            app.logBus.log("System playback capture started: 48 kHz stereo PCM → ${mode.sampleRate} Hz SSC (SoXR resampling when needed)")
+            app.logBus.log("System playback capture started: 48 kHz stereo ${if (captureEncoding == AudioFormat.ENCODING_PCM_FLOAT) "float PCM" else "PCM16 fallback"} → ${mode.sampleRate} Hz SSC")
             app.logBus.status("Capturing Android playback")
         } catch (t: Throwable) {
             (application as SscApp).logBus.log("System playback capture failed: ${t.javaClass.simpleName}: ${t.message}")
