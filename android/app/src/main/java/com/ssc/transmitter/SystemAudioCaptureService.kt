@@ -153,13 +153,15 @@ class SystemAudioCaptureService : Service() {
                 .addMatchingUsage(AudioAttributes.USAGE_GAME)
                 .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
                 .build()
+            // Android's playback mix is captured at a stable 48 kHz. SoXR then
+            // converts it to the selected SSC mode rate before it reaches the encoder.
             val format = AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(mode.sampleRate)
+                .setSampleRate(48000)
                 .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
                 .build()
             val minBuffer = AudioRecord.getMinBufferSize(
-                mode.sampleRate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+                48000, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             val audioRecord = AudioRecord.Builder()
                 .setAudioFormat(format)
                 .setBufferSizeInBytes(maxOf(minBuffer * 2, 32768))
@@ -180,13 +182,32 @@ class SystemAudioCaptureService : Service() {
                 try {
                     Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                     val buffer = ShortArray(4096)
-                    while (running.get()) {
-                        val read = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
-                        if (read > 0) pcmSource.offer(buffer, read)
-                        else if (read < 0) {
-                            app.logBus.log("System audio capture read failed: $read")
-                            break
+                    val resampler = if (mode.sampleRate == 48000) null else PcmResampler()
+                    try {
+                        while (running.get()) {
+                            val read = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                            if (read > 0) {
+                                if (resampler == null) {
+                                    pcmSource.offer(buffer, read)
+                                } else {
+                                    val input = FloatArray(read)
+                                    for (i in 0 until read) input[i] = buffer[i].toFloat() / 32768f
+                                    val converted = resampler.process(input, 2, 48000, mode.sampleRate)
+                                    if (converted.isNotEmpty()) {
+                                        val output = ShortArray(converted.size)
+                                        for (i in converted.indices) {
+                                            output[i] = (converted[i] * 32768f).toInt().coerceIn(-32768, 32767).toShort()
+                                        }
+                                        pcmSource.offer(output, output.size)
+                                    }
+                                }
+                            } else if (read < 0) {
+                                app.logBus.log("System audio capture read failed: $read")
+                                break
+                            }
                         }
+                    } finally {
+                        resampler?.close()
                     }
                 } catch (t: Throwable) {
                     app.logBus.log("System audio capture stopped: ${t.javaClass.simpleName}: ${t.message}")
@@ -197,7 +218,7 @@ class SystemAudioCaptureService : Service() {
                 isDaemon = true
                 start()
             }
-            app.logBus.log("System playback capture started: ${mode.sampleRate} Hz stereo PCM → SSC")
+            app.logBus.log("System playback capture started: 48 kHz stereo PCM → ${mode.sampleRate} Hz SSC (SoXR resampling when needed)")
             app.logBus.status("Capturing Android playback")
         } catch (t: Throwable) {
             (application as SscApp).logBus.log("System playback capture failed: ${t.javaClass.simpleName}: ${t.message}")
