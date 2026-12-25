@@ -4,7 +4,7 @@
         <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">#101426</item>
         <item name="colorSecondary">@color/brand_variant</item>
-        <item name="colorTertiary">#57D9C8</item>
+        <item name="colorTertiary">#72D6B0</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:fontFamily">sans</item>
         <item name="colorOnSecondary">#101426</item>
