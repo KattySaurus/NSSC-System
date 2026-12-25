@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -27,6 +28,7 @@ class SystemAudioPcmSource : A2dpSource.PcmSource {
     private val chunks = ArrayBlockingQueue<ShortArray>(32)
     private var current = ShortArray(0)
     private var currentOffset = 0
+    private val floatScratch = ShortArray(1728)
 
     fun offer(samples: ShortArray, count: Int) {
         if (count <= 0) return
@@ -53,9 +55,8 @@ class SystemAudioPcmSource : A2dpSource.PcmSource {
     }
 
     override fun readFrameFloat(dst: FloatArray): Boolean {
-        val pcm = ShortArray(dst.size)
-        if (!readFrame(pcm)) return false
-        for (i in dst.indices) dst[i] = pcm[i].toFloat() / 32768f
+        if (dst.size != floatScratch.size || !readFrame(floatScratch)) return false
+        for (i in dst.indices) dst[i] = floatScratch[i].toFloat() / 32768f
         return true
     }
 
@@ -108,7 +109,11 @@ class SystemAudioCaptureService : Service() {
             return START_NOT_STICKY
         }
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
         if (projection == null) startCapture(intent)
         return START_NOT_STICKY
     }
